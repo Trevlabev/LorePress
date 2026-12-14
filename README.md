@@ -81,3 +81,31 @@ The new bridge validates edited manuscripts and references, rejects malformed in
 
 ### Open qualification and next work
 v0.3-P is not a qualified release. Real-browser/device testing, inline rich text with cross-format parity, advanced artwork positioning/cropping, asset autosave and long-manuscript performance remain open. v0.4-P local edited-manuscript build works with original bundled artwork; portable project artwork transfer, integrated browser-driven compilation, adaptive pagination, custom themes, Typst and commercial print qualification remain open. No new infrastructure, paid AI, hosted CI, or private content publication. Continue from actual-browser qualification and closure of these defects rather than repeat the library audit.
+
+
+## v0.4-P — Portable publication pipeline and local browser service
+
+This is a development candidate, not a qualified release. Portable .lorepress projects now compile via the trusted original SPF archive with their selected theme and referenced custom PNG/JPEG/WebP artwork. The adapter verifies raster type, size and dimensions, normalizes the image into PNG and a generated SVG wrapper using a digest-derived asset name, and stages a copy of the manuscript. The original project and archive remain unchanged. Unreferenced uploaded artwork is not staged. The build receipt contains the original project hash, archive hash, staged manuscript hash, artwork aliases and dimensions, and structural PDF preflight findings.
+
+Install the original SPF compiler dependencies using its requirements and platform instructions, plus Pillow and PyMuPDF. Required native dependencies and fonts vary by platform; the original compiler's Windows setup and Word rendering still require qualification.
+
+### Browser application with local publishing
+From the extracted LorePress repository:
+```powershell
+py -m pip install pillow pymupdf
+py tools/local_studio.py "SPF_Publication_Library_v0.2-P.zip" --port 8765 --trust-compiler
+```
+Open the exact loopback address printed by the command. Use the same port on subsequent launches to preserve the same browser storage origin. Import or create a manuscript, load artwork in Design, select a theme, and open Publish. The Generate publication package control is available when the local service is present; it requests local compilation and downloads a ZIP containing DOCX, PDF, HTML, associated assets and build-receipt.json. The package contains the full manuscript, including GM material. The static browser editor remains available without the service. The service binds to 127.0.0.1 only, requires exact host/origin and a session token, rejects arbitrary file requests, has bounded input, and uses temporary build directories. This is not a general-purpose hosted service or sandbox; trust the supplied original compiler explicitly. No external deployment has been configured.
+
+### Command-line build alternative
+```powershell
+py tools/spf_bridge.py "SPF_Publication_Library_v0.2-P.zip" --project "My-Book.lorepress" --output my-book-proof --trust-compiler
+```
+The selected theme comes from the project unless --theme is supplied. Existing --book and --manuscript workflows remain available.
+
+### Reproducible regression
+```powershell
+node tests/editor-regression.cjs
+py tests/publish_regression.py "SPF_Publication_Library_v0.2-P.zip" --trust-compiler
+```
+Evidence: final editor source passed 85 model/simulated-DOM assertions. Exact committed Python bridge, artwork adapter, local service and publish regression source were matched to locally tested Git blobs. The real compiler produced a six-page PDF, Word document and HTML edition with custom artwork. The local HTTP service produced an intact downloadable ZIP and rejected unauthorized origin/token, wrong MIME, malformed project and arbitrary file path. A deliberately oversized specimen rendered 13 pages instead of six; preflight reported review required. The published proof is not a print certification; heading matching and physical-boundary checks can miss clipping, overlap or omitted content. Native Microsoft Word rendering, original artwork parity across the full matrix, rich-text cross-format parity, custom themes, automatic pagination, long-manuscript performance, persistent asset storage, and actual graphical browser/device testing are still open. Browser navigation was blocked by the execution environment's administrator policy (loopback, file and data URLs); HTTP and simulated-DOM testing are not equivalent to real UI qualification. Separate compiler handouts for edited manuscripts remain withheld pending navigation/spoiler audit. No hosted CI or paid inference was invoked. No private library assets were committed.
