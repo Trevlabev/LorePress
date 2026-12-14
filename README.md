@@ -51,3 +51,33 @@ The default entry point is now `index.html`, a dependency-free responsive applic
 The new studio reads SPF manuscripts with single or explicit column groups, preserves unknown component fields, and provides page and block editing, live preview, theme switching, artwork attachment, undo/redo, page navigation, manuscript search, cover view, browser print, HTML proof, approved-handout HTML, and native SPF JSON export. Save project produces a separate portable .lorepress envelope containing the manuscript, theme and loaded raster artwork; browser autosave does not include image bytes. Imported third-party content stays local. Approval of handouts requires human spoiler review. Browser preview is not a substitute for the original fixed-layout compiler or press qualification.
 
 Qualification: 33 initial model assertions and 42 assertions on the final committed script with a simulated DOM (including initialization, navigation, undo/redo, autosave, project packing and escaping). No actual rendered-browser, device or print testing was completed. No hosted CI workflows were invoked. The next increment is actual browser qualification and reconciliation of edited manuscript export with the original SPF compiler; the existing local bridge still builds the archived specimen rather than an arbitrary edited manuscript. No public deployment was configured.
+
+
+## v0.3-P — Consolidated editorial-studio candidate
+Canonical roadmap: v0.3 Professional Editorial Studio, v0.4 Intelligent Publishing Engine, v0.5 Complete Creative Workspace, then v1.0 Integrated Release Qualification. These milestones supersede the fragmented earlier LP sequence, without dropping functional or release requirements.
+
+The v0.3-P candidate now covers all 15 block types found in the original eight SPF manuscripts, including read-aloud and mechanical checks. Added graphical row/cell/list editors, table column operations, drag-and-drop page and component ordering, cross-column movement with a keyboard-accessible selector, facing-page and focus modes, artwork thumbnails and insertion, reference selection, preflight improvements, pagehide autosave flush and one previous-manuscript recovery checkpoint. Existing SPF data and original v0.1/v0.2 file compatibility remain intact. The recovery checkpoint excludes artwork; exported portable projects include loaded raster assets.
+
+Run the reproducible model/simulated-DOM tests with Node.js:
+```powershell
+node tests/editor-regression.cjs
+```
+85 assertions passed against committed application source. These are not actual rendered-browser tests.
+
+Run the real-browser qualification harness locally with Playwright (not yet executed against the committed artifact):
+```powershell
+py -m pip install playwright
+py -m playwright install chromium
+py tests/browser_smoke.py --output qa-browser-v03 --spf "SPF_Publication_Library_v0.2-P.zip"
+```
+The harness covers desktop, tablet, phone, screenshots, edit/undo, theme switching, drag reorder, portable download and optional local imports of the eight original SPF books. Keep QA artifacts private. Direct browser qualification remains blocked in the current session because the container cannot retrieve the GitHub source. No live deployment or hosted CI invoked.
+
+### First v0.4 dependency — edited manuscript compilation
+In Publish, download native SPF JSON; use the locally installed original SPF library and its compiler dependencies to generate Word/PDF/HTML:
+```powershell
+py tools/spf_bridge.py "SPF_Publication_Library_v0.2-P.zip" --manuscript "My-Book.json" --theme gothic-archive --output my-book-proof --trust-compiler
+```
+The new bridge validates edited manuscripts and references, rejects malformed input, checks referenced bundled assets, builds in temporary storage and records the original manuscript SHA-256. Existing archived-book mode remains. For edited builds an empty cover reference uses the bundled cover. Separate compiler handouts from edited manuscripts are deliberately withheld because the original compiler's handout renderer uses full-book navigation; review the browser handout HTML separately. User input remains unchanged. Newly authored manuscript proof with modified text compiled into all three primary formats; the text was independently found in DOCX, PDF and HTML and the six-page PDF sample was visually reviewed on one changed page. All eight archived manuscript schemas passed bridge validation; seven malformed cases rejected. The tested Python file's Git blob equals the committed source.
+
+### Open qualification and next work
+v0.3-P is not a qualified release. Real-browser/device testing, inline rich text with cross-format parity, advanced artwork positioning/cropping, asset autosave and long-manuscript performance remain open. v0.4-P local edited-manuscript build works with original bundled artwork; portable project artwork transfer, integrated browser-driven compilation, adaptive pagination, custom themes, Typst and commercial print qualification remain open. No new infrastructure, paid AI, hosted CI, or private content publication. Continue from actual-browser qualification and closure of these defects rather than repeat the library audit.
