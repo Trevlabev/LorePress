@@ -134,13 +134,17 @@ def load_manuscript(path):
     return book, assets, hashlib.sha256(raw).hexdigest(), approvals
 
 
-def build(archive, info, book, theme, output, trust, manuscript=None):
+def build(archive, info, book, theme, output, trust, manuscript=None, project=None):
     if not trust:
         raise ValueError("Build executes the archive's Python compiler. Use --trust-compiler only for reviewed code.")
+    if project is not None:
+        from project_assets import read_project
+        _, project_theme, _, _ = read_project(project)
+        theme = theme or project_theme
     authored = load_manuscript(manuscript) if manuscript is not None else None
     if authored:
         book = authored[0]["id"]
-    if (not authored and book not in info["books"]) or theme not in info["themes"]:
+    if (not authored and project is None and book not in info["books"]) or theme not in info["themes"]:
         raise ValueError("Unknown book or theme; run inspect")
     output = output.resolve()
     if output.exists():
@@ -150,6 +154,13 @@ def build(archive, info, book, theme, output, trust, manuscript=None):
         with zipfile.ZipFile(archive) as z:
             z.extractall(tmp)
         root = tmp / info["root"]
+        project_receipt = None
+        if project is not None:
+            from project_assets import stage_project
+            staged = tmp / "project-manuscript.json"
+            project_receipt = stage_project(project, root / "assets" / theme, staged)
+            authored = load_manuscript(staged)
+            book = authored[0]["id"]
         source = root / "books" / (book + ".json")
         if authored:
             missing = [name for name in authored[1] if not all((root / "assets" / theme / (name + ext)).is_file() for ext in (".png", ".svg"))]
@@ -167,6 +178,10 @@ def build(archive, info, book, theme, output, trust, manuscript=None):
         subprocess.run([sys.executable, str(root / "build.py"), "--book", str(source), "--theme", theme], cwd=root, check=True, timeout=180)
         if not all(p.is_file() and p.stat().st_size for p in expected):
             raise ValueError("Compiler failed to generate all three primary outputs")
+        preflight = None
+        if project is not None:
+            from project_assets import pdf_preflight
+            preflight = pdf_preflight(expected[1], authored[0])
         import shutil
         output.mkdir(parents=True, exist_ok=False)
         for p in expected:
@@ -177,7 +192,14 @@ def build(archive, info, book, theme, output, trust, manuscript=None):
             if p.is_file():
                 shutil.copy2(p, output / ext / p.name)
         shutil.copytree(root / "assets" / theme, output / "assets" / theme)
-        (output / "build-receipt.json").write_text(json.dumps({"archive_sha256": info["sha256"], "book": book, "theme": theme, "manuscript_sha256": authored[2] if authored else None, "separate_handouts_withheld": authored[3] if authored else [], "status": "development proof; visual and print review required"}, indent=2), encoding="utf-8")
+        receipt = {"archive_sha256": info["sha256"], "book": book, "theme": theme, "manuscript_sha256": authored[2] if authored else None, "separate_handouts_withheld": authored[3] if authored else [], "status": "development proof; visual and print review required"}
+        if project_receipt is not None:
+            receipt.update(project_receipt)
+            receipt["pdf_preflight"] = preflight
+            receipt["manuscript_hash_note"] = "Hash of staged native JSON with normalized artwork references"
+        (output / "build-receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+        if preflight and preflight["issues"]:
+            print("PDF preflight: review required; consult build-receipt.json", file=sys.stderr)
     return output
 
 
@@ -188,19 +210,20 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--book")
     source.add_argument("--manuscript", type=Path, help="Edited native SPF JSON, using bundled theme artwork")
+    source.add_argument("--project", type=Path, help="Portable LorePress project including raster artwork; requires Pillow and PyMuPDF")
     parser.add_argument("--theme")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--trust-compiler", action="store_true")
     args = parser.parse_args()
     try:
         info = inspect_archive(args.archive, args.sha256)
-        if args.book or args.manuscript or args.theme or args.output:
-            if not all((args.book or args.manuscript, args.theme, args.output)):
-                raise ValueError("Build requires --book or --manuscript, plus --theme and --output")
-            print(build(args.archive, info, args.book, args.theme, args.output, args.trust_compiler, args.manuscript))
+        if args.book or args.manuscript or args.project or args.theme or args.output:
+            if not (args.book or args.manuscript or args.project) or not args.output or (not args.project and not args.theme):
+                raise ValueError("Build requires --book, --manuscript or --project and --output; theme required except for portable project")
+            print(build(args.archive, info, args.book, args.theme, args.output, args.trust_compiler, args.manuscript, args.project))
         else:
             print(json.dumps(info, indent=2))
-    except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, KeyError, TypeError, ImportError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
         parser.exit(1, "Error: " + str(exc) + "\n")
 
 
