@@ -13,6 +13,31 @@ SAFE_THEME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 IMAGE_URL = re.compile(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)")
 
 
+PALETTE_KEYS = ("paper", "ink", "accent", "panel", "gold", "dark")
+
+
+def validated_palette(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != set(PALETTE_KEYS):
+        raise ValueError("Custom palette must define exactly six supported colors")
+    if any(not isinstance(v, str) or not re.fullmatch(r"[0-9A-Fa-f]{6}", v) for v in value.values()):
+        raise ValueError("Custom palette colors must be six hexadecimal digits")
+    return {k: value[k].upper() for k in PALETTE_KEYS}
+
+
+def apply_palette(theme_path, theme, palette):
+    palette = validated_palette(palette)
+    if palette is None:
+        return
+    theme_path = Path(theme_path)
+    themes = json.loads(theme_path.read_text(encoding="utf-8"))
+    if theme not in themes:
+        raise ValueError("Unknown base theme")
+    themes[theme].update(palette)
+    theme_path.write_text(json.dumps(themes, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def read_project(path):
     path = Path(path)
     if path.stat().st_size > MAX_PROJECT:
@@ -26,7 +51,7 @@ def read_project(path):
         raise ValueError("Invalid project manuscript, theme or asset library")
     if len(assets) > 500 or any(not isinstance(v, str) for v in assets.values()):
         raise ValueError("Invalid asset library")
-    return book, theme, assets, hashlib.sha256(raw).hexdigest()
+    return book, theme, assets, hashlib.sha256(raw).hexdigest(), validated_palette(value.get("palette"))
 
 
 def raster_pair(value):
@@ -55,7 +80,7 @@ def raster_pair(value):
 
 def stage_project(project, asset_dir, manuscript_path):
     """Write only referenced raster artwork; never execute supplied markup or filenames."""
-    book, theme, assets, digest = read_project(project)
+    book, theme, assets, digest, palette = read_project(project)
     asset_dir = Path(asset_dir)
     asset_dir.mkdir(parents=True, exist_ok=True)
     aliases = {}
@@ -96,7 +121,7 @@ def stage_project(project, asset_dir, manuscript_path):
                 if block.get("type") == "image":
                     block["asset"] = replace(block.get("asset"))
     Path(manuscript_path).write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
-    return {"project_sha256": digest, "project_theme": theme, "artwork_aliases": aliases}
+    return {"project_sha256": digest, "project_theme": theme, "artwork_aliases": aliases, "custom_palette": palette}
 
 
 def pdf_preflight(path, book):
