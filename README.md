@@ -130,3 +130,9 @@ The final committed editor passed 85 existing assertions and 25 new assertions w
 
 ### Next checkpoint
 Close actual browser/device, local export and persistence qualification (including storage quota, interruptions and multiple tabs). Then prioritize intelligent page recomposition, explicit page-break controls, rich text with SPF parity, custom typography and illustration sizing/cropping; retain the consolidated v0.3/v0.4/v0.5/1.0 milestones. No version is production-qualified yet.
+
+
+## v0.4.2-P — Explicit pagination and dual preservation
+The standing user-directed preservation policy is in [PRESERVATION.md](PRESERVATION.md). Each substantive checkpoint must be preserved in canonical main and the private Google Drive development archive, with source, test records and available production assets.
+Author and Compose now offer explicit continuation-page breaks before a selected component; body/lead text can split at the cursor. Splits preserve ordered component objects, the original page ID and metadata, and existing references. Continuation pages receive a new ID and title; unknown page-level metadata stays on the original page. Text splits preserve exact text and original metadata; the new block has its type and remaining text. Empty-side, invalid-boundary and surrogate-pair splits are rejected. Manuscript changes invalidate handout approvals. Review cross-references for semantic meaning and actual printed pagination after splitting.
+Run `node tests/page-breaks.cjs` in addition to the existing two Node regression suites. The 24 page-break assertions passed; the 85 baseline and 25 state assertions passed on the edited source. These are model/simulated-DOM tests, not rendered-browser evidence. Automated adaptive layout and cross-format typography remain pending.
