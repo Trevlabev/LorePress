@@ -139,7 +139,7 @@ def build(archive, info, book, theme, output, trust, manuscript=None, project=No
         raise ValueError("Build executes the archive's Python compiler. Use --trust-compiler only for reviewed code.")
     if project is not None:
         from project_assets import read_project
-        _, project_theme, _, _ = read_project(project)
+        _, project_theme, _, _, _ = read_project(project)
         theme = theme or project_theme
     authored = load_manuscript(manuscript) if manuscript is not None else None
     if authored:
@@ -156,9 +156,10 @@ def build(archive, info, book, theme, output, trust, manuscript=None, project=No
         root = tmp / info["root"]
         project_receipt = None
         if project is not None:
-            from project_assets import stage_project
+            from project_assets import stage_project, apply_palette
             staged = tmp / "project-manuscript.json"
             project_receipt = stage_project(project, root / "assets" / theme, staged)
+            apply_palette(root / "themes" / "themes.json", theme, project_receipt["custom_palette"])
             authored = load_manuscript(staged)
             book = authored[0]["id"]
         source = root / "books" / (book + ".json")
